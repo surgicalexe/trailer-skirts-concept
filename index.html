@@ -27,7 +27,7 @@ img,canvas{display:block;max-width:100%}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:12px;background:var(--btn);color:var(--btn-ink);font-weight:500;text-decoration:none;white-space:nowrap;transition:background-color .16s var(--ease),transform .16s var(--ease)}
 .btn:hover{background:var(--btn-h)}.btn:active{transform:scale(.98)}
 .btn.sm{min-height:40px;padding:0 16px;font-size:15px}
-.btn.alt{background:var(--alt);color:#f6f1ed}.btn.alt:hover{background:var(--alt-h)}.nav .btn{background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink)}.nav .btn:hover{background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.btn.alt{background:var(--alt);color:#f6f1ed}.btn.alt:hover{background:var(--alt-h)}:root:not(.nogl) .btn.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--rim)}:root:not(.nogl) .btn.alt:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.nav .btn{background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink)}.nav .btn:hover{background:color-mix(in srgb,var(--ink) 22%,transparent)}
 #order{width:100%}
 .row{display:flex;flex-wrap:wrap;gap:12px}
 
@@ -372,7 +372,7 @@ vec2 gr(vec2 q,vec2 b,float k){vec2 e=vec2(1,0);vec2 g=vec2(sd(q+e.xy,b,k)-sd(q-
 float slope(float t){float k=1.-clamp(t,0.,1.);return min(k*k*k/pow(max(1.-k*k*k*k,.02),.75),2.4)/2.4;}
 vec3 rimlight(vec2 g,float d){float a=dot(g,normalize(vec2(-.45,.85)));float hi=pow(max(a,0.),2.)+.5*pow(max(-a,0.),3.);
   return vec3(1.,.97,.94)*(smoothstep(2.2*px,.5*px,-d)*(.10+.80*hi)+exp(d/(8.*px))*.16*hi);}`;
-  const GLASS = HEAD + `uniform sampler2D T;uniform float cut;uniform vec2 span;uniform int n;uniform vec4 r[6],q[6];` + GLASSF + `
+  const GLASS = HEAD + `uniform sampler2D T;uniform float cut;uniform vec2 span;uniform int n;uniform vec4 r[6],q[6];uniform float a[6];` + GLASSF + `
 vec3 S(vec2 f,float l){vec2 u=f/res;if(l<.5)return texture(T,u).rgb;vec2 e=exp2(l)*.6/res;return(textureLod(T,u+e,l).rgb+textureLod(T,u-e,l).rgb+textureLod(T,u+vec2(e.x,-e.y),l).rgb+textureLod(T,u+vec2(-e.x,e.y),l).rgb)*.25;}
 void main(){vec2 f=gl_FragCoord.xy;vec3 c=S(f,0.);
   /* the divider: one hairline, light on dark and dark on light, with a glint running down it */
@@ -383,10 +383,10 @@ void main(){vec2 f=gl_FragCoord.xy;vec3 c=S(f,0.);
     c=mix(c,mix(ink,vec3(1.,.55,.27),run*.9),ln*smoothstep(1.25*px,.45*px,x)*mix(.78,1.,run));
     c+=vec3(1.,.42,.17)*run*ln*exp(-x/(5.*px))*mix(.34,.10,lite);}
   for(int i=0;i<6;i++){if(i>=n)break;vec2 g=f-r[i].xy,b=r[i].zw;if(any(greaterThan(abs(g),b+30.*px)))continue;float d=sd(g,b,q[i].x);
-    if(d>0.){c*=1.-mix(.30,.13,lite)*exp(-max(sd(g+vec2(0.,6.*px),b,q[i].x),0.)/(9.*px));continue;}
+    if(d>0.){c*=1.-a[i]*mix(.30,.13,lite)*exp(-max(sd(g+vec2(0.,6.*px),b,q[i].x),0.)/(9.*px));continue;}
     float lens=q[i].z,bz=min(min(b.x,b.y),mix(22.,30.,lens)*px),sl=slope(-d/bz);vec2 nn=gr(g,b,q[i].x),of=-nn*sl*mix(46.,34.,lens)*px;vec2 at=mix(f,r[i].xy+g*.80,lens);
     float l=q[i].w*(1.-.7*sl);vec3 s=vec3(S(at+of*.96,l).r,S(at+of,l).g,S(at+of*1.04,l).b);
-    s=mix(s,mix(vec3(.060,.042,.040),vec3(1.,.992,.984),lite),lite>.5?mix(.55,.0,lens):q[i].y);if(lite>.5&&lens>.5)s=mix(s,vec3(.10,.075,.07),.42);s*=1.-lite*.10*smoothstep(3.*px,0.,-d);s+=rimlight(nn,d);c=mix(c,s,smoothstep(0.,-1.2,d));}
+    s=mix(s,mix(vec3(.060,.042,.040),vec3(1.,.992,.984),lite),lite>.5?mix(.55,.0,lens):q[i].y);if(lite>.5&&lens>.5)s=mix(s,vec3(.10,.075,.07),.42);s*=1.-lite*.10*smoothstep(3.*px,0.,-d);s+=rimlight(nn,d);c=mix(c,s,a[i]*smoothstep(0.,-1.2,d));}
   o=vec4(c,1.);}`;
   const FUEL = HEAD + `uniform float level,slosh;uniform vec4 g;` + SILK + GLASSF + `
 vec3 liquid(vec2 f){vec2 u=f/res;float x=f.x/px;float wv=sin(x*.016+time*1.5)*.007+sin(x*.034-time*2.1)*.004;wv*=1.+slosh*5.;float y=u.y-level*.97-wv-slosh*.03*(u.x-.5);
@@ -454,7 +454,7 @@ void main(){vec2 f=gl_FragCoord.xy,q=f-puck.xy;vec2 b=vec2(puck.z);vec3 c=pic(f)
       g.bindFramebuffer(g.FRAMEBUFFER, fb); A.use(sc, time); sc.i('A', 0); sc.i('B', 1); sc.i('M', 2); sc.u('box', P.x * d, H - P.y * d, P.w * d, P.h * d); sc.u('cut', cx * d); sc.u('ptr', (sx - b.left) * d, H - (sy - b.top) * d); A.draw();
       g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, buf); g.generateMipmap(g.TEXTURE_2D); g.bindFramebuffer(g.FRAMEBUFFER, null);
       A.use(gs, time); gs.i('T', 3); gs.u('cut', cx * d); gs.u('span', H - (P.y + P.h * .80) * d, H - (P.y + P.h * .20) * d); let n = 0; const lod = Math.log2(d);
-      for (const [el, tint, lens, blur] of S.glass) { if (el.classList.contains('off')) continue; const q = el.getBoundingClientRect(); if (q.bottom < b.top || q.top > b.bottom) continue; gs.u(`r[${n}]`, (q.left - b.left + q.width / 2) * d, H - (q.top - b.top + q.height / 2) * d, q.width / 2 * d, q.height / 2 * d); gs.u(`q[${n}]`, Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius), q.height / 2) * d, tint, lens, blur ? Math.max(0, blur + lod) : 0); n++; }
+      for (const [el, tint, lens, blur] of S.glass) { if (el.classList.contains('off')) continue; const q = el.getBoundingClientRect(); if (q.bottom < b.top || q.top > b.bottom) continue; gs.u(`r[${n}]`, (q.left - b.left + q.width / 2) * d, H - (q.top - b.top + q.height / 2) * d, q.width / 2 * d, q.height / 2 * d); gs.u(`a[${n}]`, +(el.closest('.lead')?.style.opacity || 1)); gs.u(`q[${n}]`, Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius), q.height / 2) * d, tint, lens, blur ? Math.max(0, blur + lod) : 0); n++; }
       gs.i('n', n); A.draw(); }
     if (F.on) { F.fit(); F.use(fu, time); const b = F.el.getBoundingClientRect(), q = S.grab.getBoundingClientRect(); fu.u('level', S.level); fu.u('slosh', S.slosh); fu.u('g', (q.left - b.left + q.width / 2) * F.d, F.H - (q.top - b.top + q.height / 2) * F.d, q.width / 2 * F.d, q.height / 2 * F.d); F.draw(); S.slosh *= Math.exp(-dt * 2.2); }
     if (X.on) { X.fit(); X.use(fx, time); const d = X.d, w = X.el.clientWidth, h = X.el.clientHeight, P = S.photo(w, h), p = S.puck(P); fx.i('T', 0); fx.u('box', P.x * d, X.H - P.y * d, P.w * d, P.h * d); fx.u('dent', S.dent.u, S.dent.a); fx.u('puck', p.x * d, X.H - p.y * d, 32 * d); X.draw(); }
@@ -466,7 +466,7 @@ void main(){vec2 f=gl_FragCoord.xy,q=f-puck.xy;vec2 b=vec2(puck.z);vec3 c=pic(f)
   const $ = id => document.getElementById(id), S = Air.S, all = (q, e = document) => [...e.querySelectorAll(q)], clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const nf = (n, d = 0) => n.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }), eur = n => '€' + nf(Math.floor(n + 1e-6));
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), wake = () => S.kick = 3;
-  S.glass = [[$('nav'), .42, 0, 4.2], [$('cut'), .10, 1, 0]]; S.grab = $('grab');
+  S.glass = [[$('nav'), .42, 0, 4.2], [document.querySelector('.lead .alt'), .28, 0, 3], [$('cut'), .10, 1, 0]]; S.grab = $('grab');
 
   const RATE = .043, val = n => document.querySelector(`[name=${n}]:checked`).value, unit = () => val('xl') === 'long' ? 2050 : 1550;
   document.documentElement.classList.toggle('calm', calm.matches);
